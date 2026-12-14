@@ -1,0 +1,35 @@
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+/* Botones y campos grandes, fáciles de tocar con el pulgar */
+.btn, .form-control {
+  min-height: 48px;
+}
+
+/* Espacio para que la barra inferior no tape el contenido */
+.contenido {
+  padding-bottom: 90px;
+}
+
+/* Barra de navegación inferior, como en una app */
+.barra-inferior {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.barra-inferior a {
+  flex: 1;
+  text-align: center;
+  padding: 10px 0 6px;
+  font-size: 12px;
+  text-decoration: none;
+  color: #6c757d;
+}
+.barra-inferior a.activo {
+  color: #0d6efd;
+  font-weight: 600;
+}
+.barra-inferior .icono {
+  display: block;
+  font-size: 22px;
+}

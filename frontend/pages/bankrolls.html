@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1f33">
+  <link rel="manifest" href="/manifest.json">
+  <title>Bankrolls</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-dark sticky-top" style="background:#0b1f33;">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1">💰 Mis bankrolls</span>
+      <button id="btn-salir" class="btn btn-outline-light btn-sm">Salir</button>
+    </div>
+  </nav>
+
+  <main class="container contenido pt-3">
+    <div id="alerta" class="alert d-none"></div>
+    <div id="lista"></div>
+    <button class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#modal-nuevo">+ Nuevo bankroll</button>
+    <p class="text-muted small mt-3">
+      Capital virtual: esta app no maneja dinero real. Si haces público un bankroll, otros solo verán tu pronóstico y tu efectividad, nunca tus montos.
+    </p>
+  </main>
+
+  <div class="modal fade" id="modal-nuevo" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="form-bankroll">
+          <div class="modal-header">
+            <h5 class="modal-title">Nuevo bankroll</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div id="alerta-modal" class="alert d-none"></div>
+            <div class="mb-3">
+              <label class="form-label" for="b-nombre">Nombre</label>
+              <input class="form-control" id="b-nombre" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="b-capital">Capital inicial (virtual)</label>
+              <input class="form-control" id="b-capital" type="number" min="1" required>
+            </div>
+            <div class="row">
+              <div class="col-6 mb-3">
+                <label class="form-label" for="b-diario">Límite diario</label>
+                <input class="form-control" id="b-diario" type="number" min="1" placeholder="Opcional">
+              </div>
+              <div class="col-6 mb-3">
+                <label class="form-label" for="b-semanal">Límite semanal</label>
+                <input class="form-control" id="b-semanal" type="number" min="1" placeholder="Opcional">
+              </div>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="b-publico">
+              <label class="form-check-label" for="b-publico">Hacer público (aparece en tendencias)</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-success w-100">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    let bankrolls = [];
+    const lista = document.getElementById('lista');
+
+    async function cargar() {
+      try {
+        bankrolls = await api('/bankrolls');
+        dibujar();
+      } catch (e) { avisar(e.message); }
+    }
+
+    function dibujar() {
+      if (!bankrolls.length) {
+        lista.innerHTML = '<p class="text-muted text-center">Aún no tienes bankrolls. Crea el primero 👇</p>';
+        return;
+      }
+      lista.innerHTML = bankrolls.map((b) => {
+        const roi = ((b.saldo_actual - b.capital_inicial) / b.capital_inicial * 100).toFixed(1);
+        const color = roi >= 0 ? 'success' : 'danger';
+        const limites = [
+          b.limite_diario && `Diario ${dinero(b.limite_diario)}`,
+          b.limite_semanal && `Semanal ${dinero(b.limite_semanal)}`
+        ].filter(Boolean).join(' · ');
+        return `
+          <div class="card shadow-sm mb-3"><div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <h3 class="h6 mb-0">${esc(b.nombre)}</h3>
+              <span class="badge ${b.es_publico ? 'bg-success' : 'bg-secondary'}">${b.es_publico ? 'Público' : 'Privado'}</span>
+            </div>
+            <div class="display-6 fw-semibold mt-2">${dinero(b.saldo_actual)}</div>
+            <div class="text-muted small">Capital inicial: ${dinero(b.capital_inicial)}</div>
+            <div class="text-${color} fw-semibold">ROI ${roi}%</div>
+            ${limites ? `<div class="text-muted small">Límites: ${limites}</div>` : ''}
+            <div class="d-flex gap-2 mt-3">
+              <button class="btn btn-outline-secondary btn-sm flex-fill" data-accion="visibilidad" data-id="${b.id_bankroll}">
+                Hacer ${b.es_publico ? 'privado' : 'público'}
+              </button>
+              <button class="btn btn-outline-danger btn-sm" data-accion="eliminar" data-id="${b.id_bankroll}">Eliminar</button>
+            </div>
+          </div></div>`;
+      }).join('');
+    }
+
+    lista.addEventListener('click', async (e) => {
+      const boton = e.target.closest('button[data-accion]');
+      if (!boton) return;
+      const b = bankrolls.find((x) => x.id_bankroll === Number(boton.dataset.id));
+      try {
+        if (boton.dataset.accion === 'eliminar') {
+          if (!confirm(`¿Eliminar "${b.nombre}" y todas sus apuestas?`)) return;
+          await api('/bankrolls/' + b.id_bankroll, { method: 'DELETE' });
+        } else {
+          await api('/bankrolls/' + b.id_bankroll, {
+            method: 'PUT',
+            body: { nombre: b.nombre, es_publico: !b.es_publico, limite_diario: b.limite_diario, limite_semanal: b.limite_semanal }
+          });
+        }
+        cargar();
+      } catch (err) { avisar(err.message); }
+    });
+
+    document.getElementById('modal-nuevo').addEventListener('show.bs.modal', () => {
+      document.getElementById('alerta-modal').className = 'alert d-none';
+    });
+
+    document.getElementById('form-bankroll').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/bankrolls', {
+          method: 'POST',
+          body: {
+            nombre: document.getElementById('b-nombre').value,
+            capital_inicial: Number(document.getElementById('b-capital').value),
+            es_publico: document.getElementById('b-publico').checked,
+            limite_diario: Number(document.getElementById('b-diario').value) || null,
+            limite_semanal: Number(document.getElementById('b-semanal').value) || null
+          }
+        });
+        e.target.reset();
+        bootstrap.Modal.getInstance(document.getElementById('modal-nuevo')).hide();
+        cargar();
+      } catch (err) { avisar(err.message, 'danger', 'alerta-modal'); }
+    });
+
+    cargar();
+  </script>
+  <script src="../js/pwa.js"></script>
+</body>
+</html>

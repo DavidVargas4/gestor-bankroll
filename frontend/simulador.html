@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador móvil - Gestor de Bankroll</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 30% 20%, #14324f, #0b1f33 60%);
+      font-family: system-ui, sans-serif;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header { text-align: center; padding: 12px 10px 8px; }
+    header h1 { font-size: 18px; margin: 0 0 8px; }
+    .botones button {
+      background: #14324f;
+      color: #fff;
+      border: 1px solid #1fb58a;
+      border-radius: 20px;
+      padding: 6px 14px;
+      margin: 3px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .botones button.activo { background: #1fb58a; color: #0b1f33; font-weight: 600; }
+
+    #escena { width: 100%; display: flex; justify-content: center; }
+    #telefono {
+      background: #000;
+      border-radius: 46px;
+      padding: 12px;
+      box-shadow: 0 0 0 3px #2b3d52, 0 25px 60px rgba(0, 0, 0, .6);
+      transform-origin: top center;
+    }
+    #pantalla {
+      position: relative;
+      border-radius: 36px;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    #estado {
+      height: 30px;
+      flex: none;
+      background: #0b1f33;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 22px;
+    }
+    #notch {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90px;
+      height: 20px;
+      background: #000;
+      border-radius: 12px;
+      z-index: 5;
+    }
+    iframe { flex: 1; width: 100%; border: 0; display: block; background: #fff; }
+    #inferior {
+      height: 18px;
+      flex: none;
+      background: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    #inferior div { width: 110px; height: 4px; border-radius: 3px; background: #222; opacity: .6; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gestor de Bankroll · Simulador móvil</h1>
+    <div class="botones" id="botones"></div>
+  </header>
+
+  <div id="escena">
+    <div id="telefono">
+      <div id="pantalla">
+        <div id="notch"></div>
+        <div id="estado"><span id="hora"></span><span>📶 🔋</span></div>
+        <iframe id="app" src="/pages/login.html" title="App Gestor de Bankroll"></iframe>
+        <div id="inferior"><div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dispositivos = [
+      { nombre: 'iPhone 14', w: 390, h: 844 },
+      { nombre: 'Galaxy S20', w: 360, h: 800 },
+      { nombre: 'iPhone SE', w: 375, h: 667 }
+    ];
+    let actual = dispositivos[0];
+
+    const telefono = document.getElementById('telefono');
+    const pantalla = document.getElementById('pantalla');
+    const escena = document.getElementById('escena');
+    const contenedorBotones = document.getElementById('botones');
+
+    function ajustar() {
+      pantalla.style.width = actual.w + 'px';
+      pantalla.style.height = actual.h + 'px';
+      const altoTotal = actual.h + 24;
+      const disponible = window.innerHeight - 90;
+      const escala = Math.min(1, disponible / altoTotal);
+      telefono.style.transform = `scale(${escala})`;
+      escena.style.height = altoTotal * escala + 'px';
+    }
+
+    function crearBotones() {
+      contenedorBotones.innerHTML = '';
+      dispositivos.forEach((d) => {
+        const b = document.createElement('button');
+        b.textContent = d.nombre;
+        if (d === actual) b.className = 'activo';
+        b.onclick = () => { actual = d; crearBotones(); ajustar(); };
+        contenedorBotones.appendChild(b);
+      });
+      const r = document.createElement('button');
+      r.textContent = '↻ Reiniciar app';
+      r.onclick = () => { document.getElementById('app').src = '/pages/login.html'; };
+      contenedorBotones.appendChild(r);
+    }
+
+    function actualizarHora() {
+      document.getElementById('hora').textContent =
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    crearBotones();
+    ajustar();
+    actualizarHora();
+    setInterval(actualizarHora, 30000);
+    window.addEventListener('resize', ajustar);
+  </script>
+</body>
+</html>
